@@ -30,7 +30,7 @@ export default function PrivacyPolicy() {
 
       <h2>Sharing your result</h2>
       <p>
-        Your cover is drawn in your browser and goes nowhere unless you share it. When you post it to another
+        Your picture is drawn in your browser and goes nowhere unless you share it. When you post it to another
         service, that service’s privacy policy applies.
       </p>
 

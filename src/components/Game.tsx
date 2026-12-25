@@ -5,7 +5,7 @@ import { clock } from '@/lib/days';
 import { canHint, freeLetter, HINT_COST, pickHint, play, type Move } from '@/lib/game';
 import { patternsFor } from '@/lib/patterns';
 import { drawPicture } from '@/lib/picture';
-import { resultText } from '@/lib/result';
+import { effort, resultText } from '@/lib/result';
 import { load, save } from '@/lib/storage';
 import { useDay } from '@/lib/useDay';
 import { open, slotFor } from '@/lib/vault';
@@ -229,11 +229,15 @@ function Board({ day, word }: { day: number; word: string }) {
     return (
       <Page
         title={won ? `Solved in ${clock(wholeSeconds)}` : 'Stumped'}
-        dek={won ? 'Show it off. The picture you share keeps the word a secret.' : 'The word got away today. Here’s what it was.'}
+        dek={won ? `${state.score} points. ${effort(state)}.` : 'The word got away today. Here’s what it was.'}
       >
         {scene}
-        <Stats items={[['Score', state.score], ['Misses', state.misses], ['Hints', state.hints]]} />
-        <ShareBar text={resultText(day, word, moves, wholeSeconds)} picture={picture} day={day} />
+        <ShareBar
+          day={day}
+          alt={`Idelmer poster: ${won ? `solved in ${clock(wholeSeconds)}` : 'stumped'}, ${effort(state).toLowerCase()}`}
+          text={resultText(day, word, moves, wholeSeconds)}
+          picture={picture}
+        />
         <p className="next">
           Next word in <Countdown day={day} />
         </p>
@@ -302,7 +306,7 @@ function usePicture(day: number, word: string, moves: Move[], seconds: number) {
   const draw = useCallback(() => {
     const state = play(word, moves);
     if (state.status === 'playing') return null;
-    return drawPicture(word, patternsFor(word, day), state, seconds, CAPTIONS[state.status]);
+    return drawPicture(day, patternsFor(word, day), state, seconds);
   }, [day, word, moves, seconds]);
 
   useEffect(() => {

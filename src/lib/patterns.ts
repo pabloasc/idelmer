@@ -1,6 +1,6 @@
 /**
  * The eight patterns. Each is a path inside a 15 x 15 cell, so the same
- * definition draws the squares on the page (SVG) and on the cover (canvas).
+ * definition draws the squares on the page (SVG) and on the poster (canvas).
  */
 export const CELL = 15;
 

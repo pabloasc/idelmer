@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { CELL, PATTERN_ALPHA, type Pattern } from '@/lib/patterns';
 
 /** A patterned square, four cells wide and five tall, with an optional letter. */
-export function Tile({ pattern, letter, given }: { pattern: Pattern; letter?: string; given?: boolean }) {
+export function Tile({ pattern, letter, given }: { pattern: Pattern; letter?: React.ReactNode; given?: boolean }) {
   const id = useId();
   const paint = pattern.stroke
     ? { fill: 'none', stroke: 'currentColor', strokeWidth: pattern.stroke }

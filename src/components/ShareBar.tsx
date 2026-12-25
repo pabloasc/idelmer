@@ -1,65 +1,110 @@
 'use client';
 
 import { useState } from 'react';
-import { SITE_URL } from '@/lib/result';
+import { NETWORKS, type Network } from '@/lib/networks';
+import { PICTURE_HEIGHT, PICTURE_WIDTH } from '@/lib/picture';
+import { Tile } from './Tile';
 
-export function ShareBar({ text, picture, day }: { text: string; picture: { blob: Blob; url: string } | null; day: number }) {
+interface Props {
+  day: number;
+  /** One line describing the picture. */
+  alt: string;
+  text: string;
+  picture: { blob: Blob; url: string } | null;
+}
+
+export function ShareBar({ day, alt, text, picture }: Props) {
   const [note, setNote] = useState('');
   const fileName = `idelmer-${day + 1}.png`;
-  const file = picture && new File([picture.blob], fileName, { type: 'image/png' });
-  const canShareFile = Boolean(file && navigator.canShare?.({ files: [file] }));
 
-  async function share() {
-    if (!file) return;
-    try {
-      await navigator.share({ files: [file], text });
-    } catch (error) {
-      // Closing the share sheet is not a failure.
-      if ((error as Error).name !== 'AbortError') setNote('Sharing didn’t work here. Save the picture instead.');
+  /**
+   * On phones the share sheet is the only way to hand an app the picture. On
+   * computers we copy the picture (or save it) and open the site next to it.
+   */
+  async function post(network: Network) {
+    if (!picture) return;
+    const files = [new File([picture.blob], fileName, { type: 'image/png' })];
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({ files, text });
+        return;
+      } catch (error) {
+        // Closing the share sheet is not a failure.
+        if ((error as Error).name === 'AbortError') return;
+      }
     }
+
+    const copied = !network.upload && (await copyPicture(picture.blob));
+    if (!copied) save(picture.url, fileName);
+    const tab = window.open(network.url(text), '_blank');
+    if (tab) tab.opener = null;
+    const ready = copied ? 'Picture copied.' : 'Picture saved.';
+    const next = copied ? 'Paste it into your post' : 'Add it to your post';
+    setNote(tab ? `${ready} ${next}.` : `${ready} Open ${network.name}, then ${next.toLowerCase()}.`);
   }
 
-  async function copy() {
+  async function copyText() {
     try {
       await navigator.clipboard.writeText(text);
-      setNote('Copied. Paste it anywhere.');
+      setNote('Text copied. Paste it anywhere.');
     } catch {
       setNote('Your browser blocked copying.');
     }
   }
 
-  const post = encodeURIComponent(text);
-
   return (
-    <div className="mt-7 w-full">
-      <div className="flex flex-wrap justify-center gap-3">
-        {canShareFile && (
-          <button type="button" className="button button-solid max-sm:w-full" onClick={share}>
-            Share your result
-          </button>
-        )}
+    <div className="share">
+      <h2 className="font-display text-[28px] leading-none">Share your result</h2>
+      <p className="mt-2 text-[15px] text-soft">The picture keeps the word a secret.</p>
+      <ul className="networks">
+        {NETWORKS.map((network) => (
+          <li key={network.name}>
+            <button type="button" className="network" disabled={!picture} onClick={() => post(network)}>
+              <Tile
+                pattern={network.pattern}
+                letter={
+                  <svg viewBox="-2 -2 28 28">
+                    <path d={network.icon} />
+                  </svg>
+                }
+              />
+              {network.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 min-h-6 text-[15px] italic text-soft" role="status">{note}</p>
+
+      <div className="picture" style={{ aspectRatio: `${PICTURE_WIDTH} / ${PICTURE_HEIGHT}` }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- drawn in the browser */}
+        {picture && <img src={picture.url} alt={alt} />}
+      </div>
+      <div className="mt-6 flex justify-center gap-3">
         {picture && (
-          <a className={`button max-sm:flex-1 ${canShareFile ? '' : 'button-solid'}`} href={picture.url} download={fileName}>
+          <a className="button" href={picture.url} download={fileName}>
             Save picture
           </a>
         )}
-        <button type="button" className="button max-sm:flex-1" onClick={copy}>
+        <button type="button" className="button" onClick={copyText}>
           Copy text
         </button>
       </div>
-      <p className="label mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2">
-        <span className="text-soft">Post to</span>
-        <a href={`https://x.com/intent/post?text=${post}`} target="_blank" rel="noreferrer">X</a>
-        <a href={`https://wa.me/?text=${post}`} target="_blank" rel="noreferrer">WhatsApp</a>
-        <a
-          href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(SITE_URL)}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Facebook
-        </a>
-      </p>
-      <p className="mt-3 min-h-6 text-[15px] italic text-soft" role="status">{note}</p>
     </div>
   );
+}
+
+async function copyPicture(blob: Blob): Promise<boolean> {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function save(url: string, fileName: string) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
 }
