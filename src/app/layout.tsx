@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import { Forum, Libre_Caslon_Text, Libre_Franklin } from 'next/font/google';
 import Link from 'next/link';
 import { GoogleAnalytics } from '@next/third-parties/google';
-import { Folio } from '@/components/Folio';
 import { Footer } from '@/components/Footer';
 import { Logo } from '@/components/Logo';
 import { SITE_URL } from '@/lib/result';
@@ -49,13 +48,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${forum.variable} ${caslon.variable} ${franklin.variable}`}>
       <body className="flex min-h-dvh flex-col">
-        <header className="mx-auto w-full max-w-6xl px-5 pt-5 sm:px-8 sm:pt-8">
-          <Link href="/" className="mx-auto block w-fit [--tile:32px] sm:[--tile:46px]">
+        <header className="border-b border-ink py-3 sm:py-3.5">
+          <Link href="/" className="mx-auto block w-fit [--tile:28px] sm:[--tile:34px]">
             <Logo />
           </Link>
-          <div className="mt-4 sm:mt-6">
-            <Folio />
-          </div>
         </header>
         <main className="grow">{children}</main>
         <Footer />

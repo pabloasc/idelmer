@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clock } from '@/lib/days';
-import { drawCover, COVER_HEIGHT, COVER_WIDTH } from '@/lib/cover';
 import { canHint, freeLetter, HINT_COST, pickHint, play, type Move } from '@/lib/game';
 import { patternsFor } from '@/lib/patterns';
-import { effort, resultText } from '@/lib/result';
+import { drawPicture } from '@/lib/picture';
+import { resultText } from '@/lib/result';
 import { load, save } from '@/lib/storage';
 import { useDay } from '@/lib/useDay';
 import { open, slotFor } from '@/lib/vault';
@@ -15,6 +15,11 @@ import { ShareBar } from './ShareBar';
 import { Tile } from './Tile';
 
 const NUMBERS = ['', '', '', '', '', 'Five', 'Six', 'Seven', 'Eight'];
+const CAPTIONS = {
+  playing: 'I only do them in pen.',
+  won: 'I had it the whole time.',
+  lost: 'Don’t tell anyone at the office.',
+};
 const list = new Intl.ListFormat('en-US');
 
 /** Loads the day's word, then hands over to a fresh board. */
@@ -43,13 +48,9 @@ export function Game() {
   if (puzzle && puzzle.day === day) return <Board key={day} day={day} word={puzzle.word} />;
 
   return (
-    <Spread
-      art={<Cartoon />}
-      title="Guess today’s word"
-      dek={failed ? 'Today’s word didn’t load. Please refresh the page to try again.' : ' '}
-    >
-      <div className="min-h-[430px]" />
-    </Spread>
+    <Page title="Guess today’s word" dek={failed ? 'Today’s word didn’t load. Please refresh the page to try again.' : ''}>
+      <div className="min-h-[560px]" />
+    </Page>
   );
 }
 
@@ -171,14 +172,16 @@ function Board({ day, word }: { day: number; word: string }) {
     return () => window.removeEventListener('keydown', listen);
   }, []);
 
-  const cover = useCover(day, word, moves, wholeSeconds);
+  const picture = usePicture(day, word, moves, wholeSeconds);
   const free = freeLetter(word);
 
   const board = (
     <div
       className="board"
+      style={{ '--count': word.length } as React.CSSProperties}
       data-shaking={shaking || undefined}
-      onAnimationEnd={() => setShaking(false)}
+      data-won={state.status === 'won' || undefined}
+      onAnimationEnd={(event) => event.target === event.currentTarget && setShaking(false)}
       role="group"
       aria-label="The word"
     >
@@ -198,6 +201,7 @@ function Board({ day, word }: { day: number; word: string }) {
             key={i}
             type="button"
             className="square"
+            style={{ '--i': i } as React.CSSProperties}
             aria-label={label}
             disabled={known || !playing}
             data-current={i === at || undefined}
@@ -212,45 +216,37 @@ function Board({ day, word }: { day: number; word: string }) {
     </div>
   );
 
+  const scene = (
+    <figure className="scene">
+      <Idelmer mood={state.status} />
+      {board}
+      <figcaption className="caption" role="status">“{note || CAPTIONS[state.status]}”</figcaption>
+    </figure>
+  );
+
   if (!playing) {
     const won = state.status === 'won';
     return (
-      <Spread
-        art={
-          <figure className="mx-auto max-w-[440px]">
-            <div className="cover" style={{ aspectRatio: `${COVER_WIDTH} / ${COVER_HEIGHT}` }}>
-              {cover && (
-                // eslint-disable-next-line @next/next/no-img-element -- drawn in the browser
-                <img
-                  src={cover.url}
-                  alt={`Your cover for Idelmer No. ${day + 1}: ${won ? `solved in ${clock(wholeSeconds)}, ${effort(state).toLowerCase()}` : 'stumped'}`}
-                />
-              )}
-            </div>
-            <Caption>{won ? 'I had it the whole time.' : 'Don’t tell anyone at the office.'}</Caption>
-          </figure>
-        }
+      <Page
         title={won ? `Solved in ${clock(wholeSeconds)}` : 'Stumped'}
-        dek={won ? 'You made the cover. Go ahead, show it off.' : 'The word got away today. Here’s what it was.'}
+        dek={won ? 'Show it off. The picture you share keeps the word a secret.' : 'The word got away today. Here’s what it was.'}
       >
-        {board}
-        <Stats score={state.score} misses={state.misses} seconds={wholeSeconds} />
-        <ShareBar text={resultText(day, word, moves, wholeSeconds)} cover={cover} day={day} />
-        <p className="mt-4 text-[17px] text-soft">
+        {scene}
+        <Stats items={[['Score', state.score], ['Misses', state.misses], ['Hints', state.hints]]} />
+        <ShareBar text={resultText(day, word, moves, wholeSeconds)} picture={picture} day={day} />
+        <p className="next">
           Next word in <Countdown day={day} />
         </p>
-      </Spread>
+      </Page>
     );
   }
 
   return (
-    <Spread
-      art={<Cartoon />}
+    <Page
       title="Guess today’s word"
-      dek={`${NUMBERS[word.length]} letters. The ${free}’s are already filled in. Squares with the same pattern hide the same letter.`}
+      dek={`${NUMBERS[word.length]} letters, with the ${free}’s filled in. Matching patterns hide matching letters.`}
     >
-      {board}
-      <p className="mt-4 min-h-7 text-[17px] italic" role="status">{note}</p>
+      {scene}
       <Keyboard
         known={state.known}
         absent={state.absent}
@@ -259,22 +255,30 @@ function Board({ day, word }: { day: number; word: string }) {
         onDelete={erase}
         onEnter={submit}
       />
-      <Stats score={state.score} misses={state.misses} seconds={wholeSeconds} />
-      <div className="mt-5 flex min-h-11 flex-wrap items-center justify-center gap-3">
+      <div className="toolbar">
         {askingHint ? (
           <>
-            <span className="w-full text-[17px] sm:w-auto">Spend {HINT_COST} points on a letter?</span>
-            <button type="button" className="button button-solid" onClick={() => make({ type: 'hint', letter: pickHint(word, state.known) })}>
-              Reveal it
-            </button>
-            <button type="button" className="button" onClick={() => setAskingHint(false)}>
-              Keep trying
-            </button>
+            <span className="text-[17px]">Spend {HINT_COST} points?</span>
+            <span className="flex gap-2">
+              <button type="button" className="button" onClick={() => setAskingHint(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="button button-solid"
+                onClick={() => make({ type: 'hint', letter: pickHint(word, state.known) })}
+              >
+                Reveal it
+              </button>
+            </span>
           </>
         ) : (
-          <button type="button" className="button" disabled={!canHint(state)} onClick={() => setAskingHint(true)}>
-            {canHint(state) ? 'Reveal a letter' : 'Too few points for a hint'}
-          </button>
+          <>
+            <Stats items={[['Score', state.score], ['Misses', state.misses], ['Time', clock(wholeSeconds)]]} />
+            <button type="button" className="button" disabled={!canHint(state)} onClick={() => setAskingHint(true)}>
+              {canHint(state) ? 'Reveal a letter' : 'No hints left'}
+            </button>
+          </>
         )}
       </div>
       <p className="mt-5 min-h-6 text-[15px] text-soft">
@@ -287,17 +291,18 @@ function Board({ day, word }: { day: number; word: string }) {
           </span>
         ))}
       </p>
-    </Spread>
+    </Page>
   );
 }
 
-/** Draws the cover once the game is over. */
-function useCover(day: number, word: string, moves: Move[], seconds: number) {
-  const [cover, setCover] = useState<{ blob: Blob; url: string } | null>(null);
+/** Draws the picture to share once the game is over. */
+function usePicture(day: number, word: string, moves: Move[], seconds: number) {
+  const [picture, setPicture] = useState<{ blob: Blob; url: string } | null>(null);
 
   const draw = useCallback(() => {
     const state = play(word, moves);
-    return state.status === 'playing' ? null : drawCover(day, patternsFor(word, day), state, seconds);
+    if (state.status === 'playing') return null;
+    return drawPicture(word, patternsFor(word, day), state, seconds, CAPTIONS[state.status]);
   }, [day, word, moves, seconds]);
 
   useEffect(() => {
@@ -307,7 +312,7 @@ function useCover(day: number, word: string, moves: Move[], seconds: number) {
       (blob) => {
         if (!current) return;
         url = URL.createObjectURL(blob);
-        setCover({ blob, url });
+        setPicture({ blob, url });
       },
       (error) => console.error(error),
     );
@@ -317,50 +322,46 @@ function useCover(day: number, word: string, moves: Move[], seconds: number) {
     };
   }, [draw]);
 
-  return cover;
+  return picture;
 }
 
-function Spread({ art, title, dek, children }: { art: React.ReactNode; title: string; dek: string; children: React.ReactNode }) {
+function Page({ title, dek, children }: { title: string; dek: string; children: React.ReactNode }) {
   return (
-    <div className="spread">
-      <div className="spread-art">{art}</div>
-      <section className="spread-main">
-        <p className="rubric">The daily word</p>
-        <h1 className="headline">{title}</h1>
-        <p className="dek">{dek}</p>
-        {children}
-      </section>
+    <section className="page">
+      <p className="rubric">The daily word</p>
+      <h1 className="headline">{title}</h1>
+      <p className="dek">{dek}</p>
+      {children}
+    </section>
+  );
+}
+
+const DRAWINGS = {
+  playing: { src: '/images/idelmer_main.webp', width: 1400, height: 615, alt: 'Idelmer at his desk, pen raised, working on a newspaper puzzle' },
+  won: { src: '/images/idelmer_won.webp', width: 781, height: 1300, alt: 'Idelmer standing proudly, hands on his hips' },
+  lost: { src: '/images/idelmer_lost.webp', width: 701, height: 1300, alt: 'Idelmer scowling, arms crossed' },
+};
+
+/** Idelmer above the squares: at his desk during the game, on his feet after it. */
+function Idelmer({ mood }: { mood: keyof typeof DRAWINGS }) {
+  const { src, width, height, alt } = DRAWINGS[mood];
+  return (
+    <div className="stage" data-mood={mood}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- already sized and compressed */}
+      <img key={mood} src={src} width={width} height={height} alt={alt} fetchPriority="high" />
     </div>
   );
 }
 
-function Cartoon() {
-  return (
-    <figure>
-      {/* eslint-disable-next-line @next/next/no-img-element -- already sized and compressed */}
-      <img
-        src="/images/idelmer_main.webp"
-        width={1400}
-        height={615}
-        alt="Idelmer at his desk, pen raised, working on a newspaper puzzle"
-        className="mx-auto h-auto w-full max-w-[230px] lg:max-w-[560px]"
-        fetchPriority="high"
-      />
-      <Caption>I only do them in pen.</Caption>
-    </figure>
-  );
-}
-
-function Caption({ children }: { children: string }) {
-  return <figcaption className="caption">“{children}”</figcaption>;
-}
-
-function Stats({ score, misses, seconds }: { score: number; misses: number; seconds: number }) {
+function Stats({ items }: { items: [label: string, value: string | number][] }) {
   return (
     <dl className="stats">
-      <div><dt>Score</dt><dd>{score}</dd></div>
-      <div><dt>Misses</dt><dd>{misses}</dd></div>
-      <div><dt>Time</dt><dd>{clock(seconds)}</dd></div>
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
     </dl>
   );
 }

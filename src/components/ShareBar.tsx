@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { SITE_URL } from '@/lib/result';
 
-export function ShareBar({ text, cover, day }: { text: string; cover: { blob: Blob; url: string } | null; day: number }) {
+export function ShareBar({ text, picture, day }: { text: string; picture: { blob: Blob; url: string } | null; day: number }) {
   const [note, setNote] = useState('');
   const fileName = `idelmer-${day + 1}.png`;
-  const file = cover && new File([cover.blob], fileName, { type: 'image/png' });
+  const file = picture && new File([picture.blob], fileName, { type: 'image/png' });
   const canShareFile = Boolean(file && navigator.canShare?.({ files: [file] }));
 
   async function share() {
@@ -15,7 +15,7 @@ export function ShareBar({ text, cover, day }: { text: string; cover: { blob: Bl
       await navigator.share({ files: [file], text });
     } catch (error) {
       // Closing the share sheet is not a failure.
-      if ((error as Error).name !== 'AbortError') setNote('Sharing didn’t work here. Save the cover instead.');
+      if ((error as Error).name !== 'AbortError') setNote('Sharing didn’t work here. Save the picture instead.');
     }
   }
 
@@ -31,20 +31,20 @@ export function ShareBar({ text, cover, day }: { text: string; cover: { blob: Bl
   const post = encodeURIComponent(text);
 
   return (
-    <div className="mt-8">
+    <div className="mt-7 w-full">
       <div className="flex flex-wrap justify-center gap-3">
         {canShareFile && (
-          <button type="button" className="button button-solid" onClick={share}>
-            Share your cover
+          <button type="button" className="button button-solid max-sm:w-full" onClick={share}>
+            Share your result
           </button>
         )}
-        {cover && (
-          <a className={`button ${canShareFile ? '' : 'button-solid'}`} href={cover.url} download={fileName}>
-            Save the cover
+        {picture && (
+          <a className={`button max-sm:flex-1 ${canShareFile ? '' : 'button-solid'}`} href={picture.url} download={fileName}>
+            Save picture
           </a>
         )}
-        <button type="button" className="button" onClick={copy}>
-          Copy result
+        <button type="button" className="button max-sm:flex-1" onClick={copy}>
+          Copy text
         </button>
       </div>
       <p className="label mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2">

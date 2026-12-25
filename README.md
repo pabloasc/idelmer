@@ -33,7 +33,7 @@ word, so the key ships with the site.
 
 - `src/lib/game.ts`: the rules and scoring
 - `src/lib/patterns.ts`: the patterns, the logo and which pattern goes with which letter
-- `src/lib/cover.ts`: draws the shareable cover
+- `src/lib/picture.ts`: draws the picture players share
 - `src/lib/vault.ts`, `src/lib/days.ts`: encryption and dates
 - `src/components/Game.tsx`: the puzzle itself
 - `artwork/`: full-size original drawings (the site uses the smaller versions in `public/images/`)

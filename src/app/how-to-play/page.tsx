@@ -58,8 +58,8 @@ export default function HowToPlay() {
 
       <h2>Show it off</h2>
       <p>
-        When you finish, you get a cover with your time on it to share. It never gives the word away. A new
-        word arrives at midnight, your time.
+        When you finish, you get a picture with your time on it to share. It never gives the word away. A new word
+        arrives at midnight, your time.
       </p>
 
       <p className="mt-10 text-center">
