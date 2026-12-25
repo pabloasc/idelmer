@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    { "source": "/practice", "destination": "/", "permanent": true },
+    { "source": "/leaderboard", "destination": "/", "permanent": true },
+    { "source": "/share", "destination": "/", "permanent": true },
+    { "source": "/settings", "destination": "/", "permanent": true }
+  ]
+}

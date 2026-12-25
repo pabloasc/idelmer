@@ -16,7 +16,8 @@ The site is a static Next.js export. There is no server, database or login.
 | `npm run words:decrypt` | Write the word schedule to `scripts/words.txt` |
 | `npm run words:encrypt` | Encrypt `scripts/words.txt` into `src/data/vault.json` |
 
-Netlify builds and publishes `out/` using `netlify.toml`. No environment variables are needed.
+Vercel builds and hosts the site. `vercel.json` sends pages from the old version to the home page. No environment
+variables are needed. Visits are counted by Vercel Web Analytics and Google Analytics.
 
 ## Words
 

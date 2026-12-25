@@ -27,6 +27,11 @@ export default function PrivacyPolicy() {
         your browser settings or with{' '}
         <a href="https://tools.google.com/dlpage/gaoptout">Google’s opt-out add-on</a>.
       </p>
+      <p>
+        We also use Vercel Web Analytics, which counts page views without cookies. It records details such as the page,
+        the site you came from, your country and your device type. See{' '}
+        <a href="https://vercel.com/docs/analytics/privacy-policy">how Vercel handles this data</a>.
+      </p>
 
       <h2>Sharing your result</h2>
       <p>

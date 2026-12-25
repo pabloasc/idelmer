@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Forum, Libre_Caslon_Text, Libre_Franklin } from 'next/font/google';
 import Link from 'next/link';
 import { GoogleAnalytics } from '@next/third-parties/google';
+import { Analytics } from '@vercel/analytics/next';
 import { Footer } from '@/components/Footer';
 import { Logo } from '@/components/Logo';
 import { SITE_URL } from '@/lib/result';
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main className="grow">{children}</main>
         <Footer />
         <GoogleAnalytics gaId="G-7BZLT100ZJ" />
+        <Analytics />
       </body>
     </html>
   );
