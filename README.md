@@ -1,0 +1,39 @@
+# Idelmer
+
+A daily word puzzle at [www.idelmer.com](https://www.idelmer.com). One word a day, one letter given away, and
+squares with the same pattern hide the same letter.
+
+The site is a static Next.js export. There is no server, database or login.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Run the site at http://localhost:3000 |
+| `npm run build` | Build the static site into `out/` |
+| `npm test` | Test the game rules and check every word in the vault |
+| `npm run lint` / `npm run typecheck` | Static checks |
+| `npm run words:decrypt` | Write the word schedule to `scripts/words.txt` |
+| `npm run words:encrypt` | Encrypt `scripts/words.txt` into `src/data/vault.json` |
+
+Netlify builds and publishes `out/` using `netlify.toml`. No environment variables are needed.
+
+## Words
+
+`src/data/vault.json` holds one encrypted word per day, from December 25, 2026 to December 31, 2028. After the last
+one, the list starts again from the top.
+
+To change or add words, run `words:decrypt`, edit `scripts/words.txt`, then run `words:encrypt`. Words need 5 to 8
+letters and at least one repeated letter. `words.txt` is ignored by git; keep it that way.
+
+The encryption stops spoilers from showing up in the source. It is not a secret: the browser has to open the day's
+word, so the key ships with the site.
+
+## Layout
+
+- `src/lib/game.ts`: the rules and scoring
+- `src/lib/patterns.ts`: the patterns, the logo and which pattern goes with which letter
+- `src/lib/cover.ts`: draws the shareable cover
+- `src/lib/vault.ts`, `src/lib/days.ts`: encryption and dates
+- `src/components/Game.tsx`: the puzzle itself
+- `artwork/`: full-size original drawings (the site uses the smaller versions in `public/images/`)

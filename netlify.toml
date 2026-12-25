@@ -1,21 +1,28 @@
 [build]
   command = "npm run build"
-  publish = ".next"
+  publish = "out"
 
 [build.environment]
   NEXT_TELEMETRY_DISABLED = "1"
+  NODE_VERSION = "24"
 
-[[plugins]]
-  package = "@netlify/plugin-nextjs"
+# Pages from the previous version of the site.
+[[redirects]]
+  from = "/practice"
+  to = "/"
+  status = 301
 
 [[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+  from = "/leaderboard"
+  to = "/"
+  status = 301
 
-[functions]
-  external_node_modules = ["@prisma/client"]
-  node_bundler = "esbuild"
+[[redirects]]
+  from = "/share"
+  to = "/"
+  status = 301
 
-[build.processing]
-  skip_processing = true
+[[redirects]]
+  from = "/settings"
+  to = "/"
+  status = 301

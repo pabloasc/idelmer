@@ -32,3 +32,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+
+# the readable word schedule (recreate it with `npm run words:decrypt`)
+/scripts/words.txt
