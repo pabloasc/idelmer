@@ -46,8 +46,9 @@ export default function HowToPlay() {
 
       <h2>Guess until you get it</h2>
       <p>
-        Type a word and press Guess. If it’s wrong, any of your letters that are in the word are uncovered wherever
-        they belong, and the rest are crossed off the keyboard.
+        Type a word and press Enter. One letter fills every square with its pattern, so you never have to match them
+        yourself. If the word is wrong, any of your letters that belong in it are uncovered, and the rest are crossed
+        out. Your misses stay on the page so you can learn from them.
       </p>
 
       <h2>Mind the score</h2>

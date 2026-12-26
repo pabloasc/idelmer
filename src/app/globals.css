@@ -94,7 +94,7 @@
     color: var(--color-ink);
   }
 
-  .tile svg {
+  .pattern {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -116,6 +116,25 @@
     color: var(--color-given);
   }
 
+  .tile[data-wrong] {
+    --tint: #f6e3e2;
+  }
+
+  .tile[data-wrong] .pattern {
+    display: none;
+  }
+
+  .tile[data-wrong] .tile-letter {
+    color: var(--color-rubric);
+  }
+
+  .tile[data-wrong]::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top right, transparent 47%, var(--color-rubric) 47% 53%, transparent 53%);
+    content: '';
+  }
+
   /* ---------- The scene: Idelmer above the squares ---------- */
 
   .scene {
@@ -128,7 +147,17 @@
   }
 
   .stage[data-mood='playing'] {
-    width: min(66vw, clamp(230px, 38vh, 420px));
+    width: min(66vw, clamp(230px, 35vh, 420px));
+  }
+
+  /* After a miss he makes room for the earlier guesses, so the keyboard hardly moves. */
+  .stage[data-mood='playing'][data-small] {
+    width: min(42vw, clamp(150px, 22vh, 280px));
+    margin-bottom: clamp(12px, 2vh, 20px);
+  }
+
+  .stage[data-mood='playing'] {
+    transition: width 300ms ease-out, margin 300ms ease-out;
   }
 
   /* The standing drawings are nudged right because their shadows pull them off centre. */
@@ -188,15 +217,60 @@
     outline: 2px dotted var(--color-ink);
   }
 
-  .tried {
-    letter-spacing: 0.06em;
-    display: inline-block;
-    margin-left: 0.6em;
+  /* Enter was pressed too early: these still need a letter. */
+  .square[data-missing] {
+    animation: call 420ms ease-out 2;
   }
 
-  .tried [data-known] {
+  .square[data-missing] .tile::after {
+    position: absolute;
+    inset: 0;
+    border: 3px dashed var(--color-rubric);
+    border-radius: inherit;
+    content: '';
+  }
+
+  .legend {
+    --tile: 21px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem 0.6rem;
+    margin-top: 0.5rem;
+    color: var(--color-ink);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .legend .tile .pattern {
+    /* Fewer, larger marks stay readable at this size. */
+    width: 160%;
+    height: 160%;
+  }
+
+  .legend b {
+    font: 400 22px/1 var(--font-display);
     color: var(--color-given);
-    font-weight: 700;
+  }
+
+  .tries {
+    --tile: clamp(17px, 4.6vw, 24px);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px 18px;
+    margin-top: 0.6rem;
+  }
+
+  .tries li {
+    display: flex;
+    gap: 2px;
+    animation: settle 300ms ease-out;
   }
 
   /* ---------- Keyboard ---------- */
@@ -218,6 +292,8 @@
   }
 
   .key {
+    position: relative;
+    overflow: hidden;
     flex: 0 1 48px;
     min-width: 0;
     height: clamp(44px, 5.5vh, 54px);
@@ -245,15 +321,30 @@
     font: 600 13px/1 var(--font-sans);
   }
 
+  .key > span {
+    position: relative;
+  }
+
+  /* A letter on the board wears its pattern here too. */
   .key[data-state='known'] {
-    background: #d9ecdf;
+    background: var(--tint);
     color: var(--color-given);
   }
 
+  .key[data-state='known'] > span {
+    -webkit-text-stroke: 4px var(--tint);
+    paint-order: stroke fill;
+  }
+
+  .key[data-state='known'] > .pattern {
+    color: var(--color-ink);
+  }
+
   .key[data-state='absent'] {
-    background: transparent;
-    color: #767676;
+    background: #fbf1f0;
+    color: var(--color-rubric);
     text-decoration: line-through;
+    opacity: 0.6;
   }
 
   .key-enter[data-ready] {
@@ -422,7 +513,7 @@
   }
 
   .page .dek {
-    max-width: 30rem;
+    max-width: 34rem;
     margin-top: 0.7rem;
   }
 
@@ -466,6 +557,10 @@
     100% { transform: none; }
   }
 
+  @keyframes call {
+    50% { transform: scale(1.07); }
+  }
+
   @keyframes stamp {
     from { transform: scale(1.35); opacity: 0; }
   }
@@ -476,7 +571,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .stage img, .board .tile-letter, .board[data-won] .square { animation: none; }
+    .stage img, .board .tile-letter, .board[data-won] .square, .square[data-missing], .tries li { animation: none; }
+    .stage { transition: none !important; }
     /* Kept just long enough to end, because the board waits for it. */
     .board[data-shaking] { animation: none 1ms; }
   }

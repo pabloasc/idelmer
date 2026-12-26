@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clock } from '@/lib/days';
-import { canHint, freeLetter, HINT_COST, pickHint, play, type Move } from '@/lib/game';
-import { patternsFor } from '@/lib/patterns';
+import { currentSquare, EMPTY_ENTRY, eraseLetter, letterAt, missing, step, typeLetter } from '@/lib/entry';
+import { canHint, HINT_COST, pickHint, play, type Move } from '@/lib/game';
+import { patternsFor, type Pattern } from '@/lib/patterns';
 import { drawPicture } from '@/lib/picture';
 import { effort, resultText } from '@/lib/result';
 import { load, save } from '@/lib/storage';
 import { useDay } from '@/lib/useDay';
 import { open, slotFor } from '@/lib/vault';
 import { Countdown } from './Countdown';
-import { Keyboard } from './Keyboard';
+import { keepFocus, Keyboard } from './Keyboard';
 import { ShareBar } from './ShareBar';
 import { Tile } from './Tile';
 
@@ -20,7 +21,8 @@ const CAPTIONS = {
   won: 'I had it the whole time.',
   lost: 'Don’t tell anyone at the office.',
 };
-const list = new Intl.ListFormat('en-US');
+const and = new Intl.ListFormat('en-US');
+const or = new Intl.ListFormat('en-US', { type: 'disjunction' });
 
 /** Loads the day's word, then hands over to a fresh board. */
 export function Game() {
@@ -58,19 +60,24 @@ function Board({ day, word }: { day: number; word: string }) {
   const [saved] = useState(() => load(day));
   const [moves, setMoves] = useState<Move[]>(saved.moves);
   const [seconds, setSeconds] = useState(saved.seconds);
-  const [typed, setTyped] = useState<Record<number, string>>({});
-  const [cursor, setCursor] = useState<number | null>(null);
+  const [entry, setEntry] = useState(EMPTY_ENTRY);
   const [note, setNote] = useState('');
   const [shaking, setShaking] = useState(false);
+  const [showMissing, setShowMissing] = useState(false);
   const [askingHint, setAskingHint] = useState(false);
 
   const state = useMemo(() => play(word, moves), [word, moves]);
   const patterns = useMemo(() => patternsFor(word, day), [word, day]);
   const playing = state.status === 'playing';
 
-  const blanks = [...word].flatMap((letter, i) => (state.known.has(letter) ? [] : [i]));
-  const at = playing ? (cursor !== null && blanks.includes(cursor) ? cursor : (blanks.find((i) => !typed[i]) ?? blanks[blanks.length - 1])) : -1;
-  const complete = blanks.every((i) => typed[i]);
+  const squares = {
+    groups: patterns.map((pattern) => patterns.indexOf(pattern)),
+    blanks: [...word].flatMap((letter, i) => (state.known.has(letter) ? [] : [i])),
+  };
+  const at = playing ? currentSquare(entry, squares) : -1;
+  const empty = missing(entry, squares);
+  /** The letters on the board so far, in the order they appear, with today's pattern for each. */
+  const key = new Map([...word].flatMap((letter, i) => (state.known.has(letter) ? [[letter, patterns[i]] as const] : [])));
 
   // The clock runs only while the puzzle is on screen.
   useEffect(() => {
@@ -110,54 +117,59 @@ function Board({ day, word }: { day: number; word: string }) {
     const next = [...moves, move];
     const after = play(word, next);
     const found = [...after.known].filter((letter) => !state.known.has(letter));
+    const wrong = [...after.absent].filter((letter) => !state.absent.has(letter));
     setMoves(next);
-    setTyped({});
-    setCursor(null);
+    setEntry(EMPTY_ENTRY);
+    setShowMissing(false);
     setAskingHint(false);
     if (move.type === 'hint') setNote(`There’s a letter ${move.letter}.`);
     else if (after.status === 'playing') {
       setShaking(true);
-      setNote(found.length ? `Not quite, but you found ${list.format(found)}.` : 'None of those letters are in the word.');
+      setNote(found.length ? `No ${or.format(wrong)}, but you found ${and.format(found)}.` : `No ${or.format(wrong)} in this word.`);
     } else setNote('');
   }
 
   function type(letter: string) {
     if (!playing) return;
-    setTyped({ ...typed, [at]: letter });
-    setCursor(blanks.find((i) => i > at) ?? at);
+    // Letters we already know about can't go in a blank square, so they never cost a guess.
+    if (state.absent.has(letter)) return complain(`You tried ${letter}. It’s not in the word.`);
+    if (state.known.has(letter)) return setNote(`Every ${letter} is already filled in.`);
+    const next = typeLetter(entry, squares, letter);
+    if (!next) return complain(`${letter} is taken. Different patterns hide different letters.`);
+    setEntry(next);
+    setShowMissing(false);
     setNote('');
   }
 
   function erase() {
-    if (!playing) return;
-    const target = typed[at] ? at : (blanks.findLast((i) => i < at) ?? at);
-    const rest = { ...typed };
-    delete rest[target];
-    setTyped(rest);
-    setCursor(target);
-  }
-
-  function move(step: 1 | -1) {
-    const target = step === 1 ? blanks.find((i) => i > at) : blanks.findLast((i) => i < at);
-    if (target !== undefined) setCursor(target);
+    if (playing) setEntry(eraseLetter(entry, squares));
   }
 
   function submit() {
     if (!playing) return;
-    if (!complete) return complain('Fill in every square first.');
-    const guess = [...word].map((letter, i) => (state.known.has(letter) ? letter : typed[i])).join('');
-    if (state.tried.includes(guess)) return complain('You’ve already tried that one.');
-    make({ type: 'guess', word: guess });
+    if (empty.length) {
+      setShowMissing(true);
+      setEntry({ ...entry, at: empty[0], picked: true });
+      return complain(empty.length === 1 ? 'One square is still empty.' : `${empty.length} squares are still empty.`);
+    }
+    make({ type: 'guess', word: [...word].map((letter, i) => letterAt(entry, squares, i) ?? letter).join('') });
   }
 
   function onKeyDown(event: KeyboardEvent) {
     if (!playing || event.metaKey || event.ctrlKey || event.altKey) return;
-    const onControl = event.target instanceof Element && event.target.closest('a, button');
-    if (/^[a-z]$/i.test(event.key)) type(event.key.toUpperCase());
+    const focused = document.activeElement;
+    // Enter still works a link or button reached with Tab, but typing takes the focus back to the puzzle.
+    const onControl = focused?.matches('a, button:not(.square, .key)');
+    if (/^[a-z]$/i.test(event.key)) {
+      if (onControl) (focused as HTMLElement).blur();
+      type(event.key.toUpperCase());
+    }
     else if (event.key === 'Backspace') erase();
-    else if (event.key === 'ArrowLeft') move(-1);
-    else if (event.key === 'ArrowRight') move(1);
-    else if (event.key === 'Enter' && !onControl) submit();
+    else if (event.key === 'ArrowLeft') setEntry(step(entry, squares, -1));
+    else if (event.key === 'ArrowRight') setEntry(step(entry, squares, 1));
+    else if (event.key === 'Enter' && !onControl) {
+      if (!event.repeat) submit();
+    }
     else return;
     event.preventDefault();
   }
@@ -173,7 +185,6 @@ function Board({ day, word }: { day: number; word: string }) {
   }, []);
 
   const picture = usePicture(day, word, moves, wholeSeconds);
-  const free = freeLetter(word);
 
   const board = (
     <div
@@ -187,12 +198,12 @@ function Board({ day, word }: { day: number; word: string }) {
     >
       {[...word].map((answer, i) => {
         const known = state.known.has(answer);
-        const letter = known || !playing ? answer : typed[i];
+        const letter = known || !playing ? answer : letterAt(entry, squares, i);
         const twins = patterns.flatMap((p, j) => (p === patterns[i] && j !== i ? [j + 1] : []));
         const label = [
           `Square ${i + 1}, ${letter ?? 'blank'}`,
           `pattern: ${patterns[i].name}`,
-          twins.length ? `same letter as square ${list.format(twins.map(String))}` : '',
+          twins.length ? `same letter as square ${and.format(twins.map(String))}` : '',
         ]
           .filter(Boolean)
           .join(', ');
@@ -205,9 +216,10 @@ function Board({ day, word }: { day: number; word: string }) {
             aria-label={label}
             disabled={known || !playing}
             data-current={i === at || undefined}
+            data-missing={(showMissing && empty.includes(i)) || undefined}
             data-twin={(at >= 0 && i !== at && patterns[i] === patterns[at]) || undefined}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => setCursor(i)}
+            onMouseDown={keepFocus}
+            onClick={() => setEntry({ ...entry, at: i, picked: true })}
           >
             <Tile pattern={patterns[i]} letter={letter} given={known} />
           </button>
@@ -218,7 +230,7 @@ function Board({ day, word }: { day: number; word: string }) {
 
   const scene = (
     <figure className="scene">
-      <Idelmer mood={state.status} />
+      <Idelmer mood={state.status} small={state.tried.length > 0} />
       {board}
       <figcaption className="caption" role="status">“{note || CAPTIONS[state.status]}”</figcaption>
     </figure>
@@ -248,18 +260,24 @@ function Board({ day, word }: { day: number; word: string }) {
   return (
     <Page
       title="Guess today’s word"
-      dek={`${NUMBERS[word.length]} letters, with the ${free}’s filled in. Matching patterns hide matching letters.`}
+      dek={
+        <>
+          {NUMBERS[word.length]} letters. The same pattern always hides the same letter.
+          <Legend letters={key} />
+        </>
+      }
     >
       {scene}
+      <Tries guesses={state.tried} patterns={patterns} known={state.known} />
       <Keyboard
-        known={state.known}
+        known={key}
         absent={state.absent}
-        ready={complete}
+        ready={!empty.length}
         onLetter={type}
         onDelete={erase}
         onEnter={submit}
       />
-      <div className="toolbar">
+      <div className="toolbar" onMouseDown={keepFocus}>
         {askingHint ? (
           <>
             <span className="text-[17px]">Spend {HINT_COST} points?</span>
@@ -285,16 +303,6 @@ function Board({ day, word }: { day: number; word: string }) {
           </>
         )}
       </div>
-      <p className="mt-5 min-h-6 text-[15px] text-soft">
-        {state.tried.length > 0 && 'Tried'}
-        {state.tried.map((guess) => (
-          <span key={guess} className="tried">
-            {[...guess].map((letter, j) => (
-              <span key={j} data-known={state.known.has(letter) || undefined}>{letter}</span>
-            ))}
-          </span>
-        ))}
-      </p>
     </Page>
   );
 }
@@ -329,12 +337,12 @@ function usePicture(day: number, word: string, moves: Move[], seconds: number) {
   return picture;
 }
 
-function Page({ title, dek, children }: { title: string; dek: string; children: React.ReactNode }) {
+function Page({ title, dek, children }: { title: string; dek: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="page">
       <p className="rubric">The daily word</p>
       <h1 className="headline">{title}</h1>
-      <p className="dek">{dek}</p>
+      <div className="dek">{dek}</div>
       {children}
     </section>
   );
@@ -346,11 +354,49 @@ const DRAWINGS = {
   lost: { src: '/images/idelmer_lost.webp', width: 701, height: 1300, alt: 'Idelmer scowling, arms crossed' },
 };
 
+/** What each pattern stands for today: starts with the free letter and grows with the player's finds. */
+function Legend({ letters }: { letters: ReadonlyMap<string, Pattern> }) {
+  return (
+    <p className="legend">
+      Today
+      {[...letters].map(([letter, pattern], i) => (
+        <span key={letter} className="legend-item">
+          <Tile pattern={pattern} />
+          <span className="sr-only">{pattern.name}</span>
+          <span>
+            is <b>{letter}</b>
+            {i < letters.size - 1 && ','}
+          </span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** Earlier wrong guesses, with the letters that aren't in the word crossed out. */
+function Tries({ guesses, patterns, known }: { guesses: string[]; patterns: Pattern[]; known: ReadonlySet<string> }) {
+  if (!guesses.length) return null;
+  return (
+    <ol className="tries" aria-label="Your misses">
+      {guesses.map((guess, i) => (
+        <li key={i}>
+          <span className="sr-only">
+            {guess}. Not in the word: {and.format([...new Set(guess)].filter((letter) => !known.has(letter)))}
+          </span>
+          {[...guess].map((letter, j) => (
+            <Tile key={j} pattern={patterns[j]} letter={letter} given={known.has(letter)} wrong={!known.has(letter)} />
+          ))}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Idelmer above the squares: at his desk during the game, on his feet after it. */
-function Idelmer({ mood }: { mood: keyof typeof DRAWINGS }) {
+function Idelmer({ mood, small }: { mood: keyof typeof DRAWINGS; small: boolean }) {
   const { src, width, height, alt } = DRAWINGS[mood];
   return (
-    <div className="stage" data-mood={mood}>
+    <div className="stage" data-mood={mood} data-small={small || undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element -- already sized and compressed */}
       <img key={mood} src={src} width={width} height={height} alt={alt} fetchPriority="high" />
     </div>

@@ -25,7 +25,7 @@ variables are needed. Visits are counted by Vercel Web Analytics and Google Anal
 one, the list starts again from the top.
 
 To change or add words, run `words:decrypt`, edit `scripts/words.txt`, then run `words:encrypt`. Words need 5 to 8
-letters and at least one repeated letter. `words.txt` is ignored by git; keep it that way.
+letters and at least one repeated letter. Every other day has a word with two or more, like COFFEE. `words.txt` is ignored by git; keep it that way.
 
 The encryption stops spoilers from showing up in the source. It is not a secret: the browser has to open the day's
 word, so the key ships with the site.
@@ -33,6 +33,7 @@ word, so the key ships with the site.
 ## Layout
 
 - `src/lib/game.ts`: the rules and scoring
+- `src/lib/entry.ts`: typing letters into the squares
 - `src/lib/patterns.ts`: the patterns, the logo and which pattern goes with which letter
 - `src/lib/picture.ts`: draws the picture players share
 - `src/lib/vault.ts`, `src/lib/days.ts`: encryption and dates
