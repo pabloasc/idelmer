@@ -1,6 +1,7 @@
 import type { Move } from './game';
 
-const KEY = 'idelmer.daily';
+/** Change this when the word of a day already played is replaced: old moves make no sense against a new word. */
+const KEY = 'idelmer.daily.2';
 
 export interface Saved {
   day: number;

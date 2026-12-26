@@ -25,7 +25,7 @@ variables are needed. Visits are counted by Vercel Web Analytics and Google Anal
 one, the list starts again from the top.
 
 To change or add words, run `words:decrypt`, edit `scripts/words.txt`, then run `words:encrypt`. Words need 5 to 8
-letters and at least one repeated letter. Every other day has a word with two or more, like COFFEE. `words.txt` is ignored by git; keep it that way.
+letters and at least one repeated letter. Two days out of three have a word with two or more, like COFFEE. Avoid plurals. `words.txt` is ignored by git; keep it that way.
 
 The encryption stops spoilers from showing up in the source. It is not a secret: the browser has to open the day's
 word, so the key ships with the site.
